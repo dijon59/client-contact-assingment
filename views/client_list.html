@@ -1,0 +1,33 @@
+{% include "header.html" %}
+
+<div class="page-header">
+    <h1>Clients</h1>
+    <a href="/clients/create" class="btn btn-primary">Create New Client</a>
+</div>
+
+{% if has_clients %}
+<table class="data-table">
+    <thead>
+        <tr>
+            <th class="text-left">Name</th>
+            <th class="text-left">Client Code</th>
+            <th class="text-center">No. of Linked Contacts</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for client in clients %}
+        <tr>
+            <td class="text-left">
+                <a href="/clients/{{ client.id }}/edit">{{ client.name }}</a>
+            </td>
+            <td class="text-left">{{ client.client_code }}</td>
+            <td class="text-center">{{ client.contact_count }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<p class="empty-message">No client(s) found.</p>
+{% endif %}
+
+{% include "footer.html" %}

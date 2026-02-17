@@ -1,0 +1,234 @@
+{% include "header.html" %}
+
+<div class="page-header">
+    <h1>{% if is_edit %}Edit Contact{% else %}Create New Contact{% endif %}</h1>
+    <a href="/contacts" class="btn btn-secondary">Back to Contacts</a>
+</div>
+
+<!-- Tabs -->
+<div class="tabs">
+    <button class="tab-btn active" data-tab="general">General</button>
+    {% if is_edit %}
+    <button class="tab-btn" data-tab="clients">Client(s)</button>
+    {% endif %}
+</div>
+
+<!-- General Tab -->
+<div class="tab-content active" id="tab-general">
+    <form id="contact-form">
+        <div class="form-group">
+            <label for="name">Name <span class="required">*</span></label>
+            <input type="text" id="name" name="name"
+                   value="{% if is_edit %}{{ contact.name }}{% endif %}"
+                   required>
+            <span class="field-error" id="name-error"></span>
+        </div>
+
+        <div class="form-group">
+            <label for="surname">Surname <span class="required">*</span></label>
+            <input type="text" id="surname" name="surname"
+                   value="{% if is_edit %}{{ contact.surname }}{% endif %}"
+                   required>
+            <span class="field-error" id="surname-error"></span>
+        </div>
+
+        <div class="form-group">
+            <label for="email">Email <span class="required">*</span></label>
+            <input type="email" id="email" name="email"
+                   value="{% if is_edit %}{{ contact.email }}{% endif %}"
+                   required>
+            <span class="field-error" id="email-error"></span>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary">Save</button>
+            <a href="/contacts" class="btn btn-secondary">Cancel</a>
+        </div>
+    </form>
+</div>
+
+<!-- Clients Tab (only for existing contacts) -->
+{% if is_edit %}
+<div class="tab-content" id="tab-clients">
+    <div class="link-section">
+        <h3>Link a Client</h3>
+        <div class="link-form">
+            <select id="client-select">
+                <option value="">-- Select a Client --</option>
+                {% for c in available_clients %}
+                <option value="{{ c.id }}">{{ c.name }} ({{ c.client_code }})</option>
+                {% endfor %}
+            </select>
+            <button class="btn btn-primary" onclick="linkClient()">Link</button>
+        </div>
+    </div>
+
+    <div id="clients-table-container">
+        {% if has_clients %}
+        <table class="data-table" id="linked-clients-table">
+            <thead>
+                <tr>
+                    <th class="text-left">Client Name</th>
+                    <th class="text-left">Client Code</th>
+                    <th class="text-left"></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for c in clients %}
+                <tr id="client-row-{{ c.id }}">
+                    <td class="text-left">{{ c.name }}</td>
+                    <td class="text-left">{{ c.client_code }}</td>
+                    <td class="text-left">
+                        <a href="javascript:void(0)" class="unlink-action"
+                           onclick="unlinkClient({{ c.id }})">Unlink</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <p class="empty-message" id="no-clients-msg">No contact(s) found.</p>
+        {% endif %}
+    </div>
+</div>
+
+<script>
+var CONTACT_ID = {{ contact.id }};
+
+function linkClient() {
+    var select = document.getElementById('client-select');
+    var clientId = select.value;
+    if (!clientId) {
+        showAlert('Please select a client to link.', 'error');
+        return;
+    }
+
+    ajaxPost('/contacts/' + CONTACT_ID + '/link-client', { client_id: parseInt(clientId) })
+    .then(function(data) {
+        if (data.success) {
+            var noMsg = document.getElementById('no-clients-msg');
+            if (noMsg) noMsg.remove();
+
+            var table = document.getElementById('linked-clients-table');
+            if (!table) {
+                table = document.createElement('table');
+                table.id = 'linked-clients-table';
+                table.className = 'data-table';
+                table.innerHTML =
+                    '<thead><tr>' +
+                    '<th class="text-left">Client Name</th>' +
+                    '<th class="text-left">Client Code</th>' +
+                    '<th class="text-left"></th>' +
+                    '</tr></thead><tbody></tbody>';
+                document.getElementById('clients-table-container').appendChild(table);
+            }
+
+            var tbody = table.querySelector('tbody');
+            var cl = data.client;
+            var row = document.createElement('tr');
+            row.id = 'client-row-' + cl.id;
+            row.innerHTML =
+                '<td class="text-left">' + escapeHtml(cl.name) + '</td>' +
+                '<td class="text-left">' + escapeHtml(cl.client_code) + '</td>' +
+                '<td class="text-left">' +
+                '<a href="javascript:void(0)" class="unlink-action" onclick="unlinkClient(' + cl.id + ')">Unlink</a>' +
+                '</td>';
+            tbody.appendChild(row);
+
+            var opt = select.querySelector('option[value="' + clientId + '"]');
+            if (opt) opt.remove();
+            select.value = '';
+            showAlert('Client linked successfully.', 'success');
+        } else {
+            showAlert(data.error || 'Failed to link client.', 'error');
+        }
+    });
+}
+
+function unlinkClient(clientId) {
+    if (!confirm('Are you sure you want to unlink this client?')) return;
+
+    ajaxPost('/contacts/' + CONTACT_ID + '/unlink-client/' + clientId, {})
+    .then(function(data) {
+        if (data.success) {
+            var row = document.getElementById('client-row-' + clientId);
+            if (row) {
+                var name = row.cells[0].textContent;
+                var code = row.cells[1].textContent;
+                var select = document.getElementById('client-select');
+                var option = document.createElement('option');
+                option.value = clientId;
+                option.textContent = name + ' (' + code + ')';
+                select.appendChild(option);
+                row.remove();
+            }
+
+            var tbody = document.querySelector('#linked-clients-table tbody');
+            if (tbody && tbody.children.length === 0) {
+                var table = document.getElementById('linked-clients-table');
+                if (table) table.remove();
+                var container = document.getElementById('clients-table-container');
+                var msg = document.createElement('p');
+                msg.className = 'empty-message';
+                msg.id = 'no-clients-msg';
+                msg.textContent = 'No contact(s) found.';
+                container.appendChild(msg);
+            }
+            showAlert('Client unlinked successfully.', 'success');
+        }
+    });
+}
+</script>
+{% endif %}
+
+<script>
+// Contact form submission with AJAX and JS validation
+document.getElementById('contact-form').addEventListener('submit', function(e) {
+    e.preventDefault();
+    clearErrors();
+
+    var name = document.getElementById('name').value.trim();
+    var surname = document.getElementById('surname').value.trim();
+    var email = document.getElementById('email').value.trim();
+
+    // JavaScript validation
+    var hasError = false;
+
+    if (!name) {
+        showFieldError('name', 'Name is required.');
+        hasError = true;
+    }
+
+    if (!surname) {
+        showFieldError('surname', 'Surname is required.');
+        hasError = true;
+    }
+
+    if (!email) {
+        showFieldError('email', 'Email is required.');
+        hasError = true;
+    } else if (!isValidEmail(email)) {
+        showFieldError('email', 'Please enter a valid email address.');
+        hasError = true;
+    }
+
+    if (hasError) return;
+
+    var url = {% if is_edit %}'/contacts/{{ contact.id }}/edit'{% else %}'/contacts/create'{% endif %};
+
+    ajaxPost(url, { name: name, surname: surname, email: email })
+    .then(function(data) {
+        if (data.success) {
+            if (data.redirect_url) {
+                window.location.href = data.redirect_url;
+            } else {
+                showAlert('Contact saved successfully.', 'success');
+            }
+        } else {
+            showAlert(data.error || 'Failed to save contact.', 'error');
+        }
+    });
+});
+</script>
+
+{% include "footer.html" %}

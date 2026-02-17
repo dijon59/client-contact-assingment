@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Client Contact Manager</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-brand">
+            <a href="/">Client Contact Manager</a>
+        </div>
+        <div class="nav-links">
+            <a href="/clients" {% if active_page == "clients" %}class="active"{% endif %}>Clients</a>
+            <a href="/contacts" {% if active_page == "contacts" %}class="active"{% endif %}>Contacts</a>
+        </div>
+    </nav>
+    <main class="container">
+        <div id="alert-container"></div>

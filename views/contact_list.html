@@ -1,0 +1,35 @@
+{% include "header.html" %}
+
+<div class="page-header">
+    <h1>Contacts</h1>
+    <a href="/contacts/create" class="btn btn-primary">Create New Contact</a>
+</div>
+
+{% if has_contacts %}
+<table class="data-table">
+    <thead>
+        <tr>
+            <th class="text-left">Name</th>
+            <th class="text-left">Surname</th>
+            <th class="text-left">Email Address</th>
+            <th class="text-center">No. of Linked Clients</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for contact in contacts %}
+        <tr>
+            <td class="text-left">
+                <a href="/contacts/{{ contact.id }}/edit">{{ contact.name }}</a>
+            </td>
+            <td class="text-left">{{ contact.surname }}</td>
+            <td class="text-left">{{ contact.email }}</td>
+            <td class="text-center">{{ contact.client_count }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<p class="empty-message">No contact(s) found.</p>
+{% endif %}
+
+{% include "footer.html" %}
